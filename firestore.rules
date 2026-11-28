@@ -1,0 +1,218 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidDropCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[0-9]{6}$');
+    }
+
+    function isValidChunkId(chunkId) {
+      return chunkId is string && chunkId.size() <= 4 && chunkId.matches('^[0-9]+$');
+    }
+
+    function isValidDrop(data, dropId) {
+      return data.keys().hasAll([
+          'code',
+          'kind',
+          'storageType',
+          'textContent',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'storagePath',
+          'storageUrl',
+          'chunkCount',
+          'durationMinutes',
+          'isPaused',
+          'pausedRemainingMs',
+          'createdAt',
+          'updatedAt',
+          'expiresAt'
+        ]) &&
+        data.keys().hasOnly([
+          'code',
+          'kind',
+          'storageType',
+          'textContent',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'storagePath',
+          'storageUrl',
+          'chunkCount',
+          'durationMinutes',
+          'isPaused',
+          'pausedRemainingMs',
+          'createdAt',
+          'updatedAt',
+          'expiresAt'
+        ]) &&
+        data.code is string && data.code == dropId && isValidDropCode(data.code) &&
+        data.kind is string && data.kind in ['text', 'file', 'both'] &&
+        data.storageType is string && data.storageType in ['inline', 'storage', 'firestore_chunks'] &&
+        data.textContent is string && data.textContent.size() <= 200000 &&
+        data.fileName is string && data.fileName.size() <= 255 &&
+        data.mimeType is string && data.mimeType.size() <= 128 &&
+        data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 10485760 &&
+        data.storagePath is string && data.storagePath.size() <= 512 &&
+        data.storageUrl is string && data.storageUrl.size() <= 2048 &&
+        data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 25 &&
+        data.durationMinutes is int && data.durationMinutes in [10, 30, 60, 120] &&
+        data.isPaused is bool &&
+        data.pausedRemainingMs is int && data.pausedRemainingMs >= 0 && data.pausedRemainingMs <= 7200000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.expiresAt is timestamp &&
+        (
+          (data.kind == 'text' && data.storageType == 'inline' && data.textContent.size() > 0 && data.chunkCount == 0 && data.fileName.size() == 0) ||
+          (data.kind == 'file' && data.storageType == 'storage' && data.fileName.size() > 0 && data.storageUrl.size() > 0 && data.chunkCount == 0) ||
+          (data.kind == 'file' && data.storageType == 'firestore_chunks' && data.fileName.size() > 0 && data.chunkCount > 0) ||
+          (data.kind == 'both' && data.storageType == 'firestore_chunks' && data.textContent.size() > 0 && data.fileName.size() > 0 && data.chunkCount > 0)
+        );
+    }
+
+    function isValidChunk(data, chunkId) {
+      return data.keys().hasAll(['index', 'data']) &&
+        data.keys().hasOnly(['index', 'data']) &&
+        data.index is int && data.index >= 0 && data.index < 25 &&
+        string(data.index) == chunkId &&
+        data.data is string && data.data.size() > 0 && data.data.size() <= 700000;
+    }
+
+    function isValidControl(data) {
+      return data.keys().hasAll(['manageToken', 'proof', 'nonce', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['manageToken', 'proof', 'nonce', 'createdAt', 'updatedAt']) &&
+        data.manageToken is string && data.manageToken.size() >= 32 && data.manageToken.size() <= 64 &&
+        data.nonce is int && data.nonce >= 0 && data.nonce <= 1000 &&
+        data.proof is string && data.proof.size() <= 80 &&
+        data.proof == data.manageToken + ':' + string(data.nonce) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isImmutableDropContentPreserved() {
+      return incoming().code == existing().code &&
+        incoming().kind == existing().kind &&
+        incoming().storageType == existing().storageType &&
+        incoming().textContent == existing().textContent &&
+        incoming().fileName == existing().fileName &&
+        incoming().mimeType == existing().mimeType &&
+        incoming().fileSize == existing().fileSize &&
+        incoming().storagePath == existing().storagePath &&
+        incoming().storageUrl == existing().storageUrl &&
+        incoming().chunkCount == existing().chunkCount &&
+        incoming().durationMinutes == existing().durationMinutes &&
+        incoming().createdAt == existing().createdAt;
+    }
+
+    function isPauseAction(dropId) {
+      return existing().isPaused == false &&
+        existing().expiresAt > request.time &&
+        incoming().isPaused == true &&
+        incoming().pausedRemainingMs > 0 &&
+        incoming().pausedRemainingMs <= 7200000 &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt <= request.time + duration.value(2885, 'm');
+    }
+
+    function isResumeAction(dropId) {
+      return existing().isPaused == true &&
+        existing().expiresAt > request.time &&
+        incoming().isPaused == false &&
+        incoming().pausedRemainingMs == 0 &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt <= request.time + duration.value(125, 'm');
+    }
+
+    match /drops/{dropId} {
+      // Allow checking existence or fetching an active (unpaused & unexpired) drop by exact 6-digit code.
+      allow get: if isValidDropCode(dropId) &&
+        (resource == null || (existing().isPaused == false && existing().expiresAt > request.time));
+      allow list: if false;
+      allow create: if isValidDropCode(dropId) &&
+        isValidDrop(incoming(), dropId) &&
+        incoming().isPaused == false &&
+        incoming().pausedRemainingMs == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().expiresAt > request.time &&
+        incoming().expiresAt <= request.time + duration.value(125, 'm') &&
+        existsAfter(/databases/$(database)/documents/drops/$(dropId)/control/owner);
+
+      allow update: if isValidDropCode(dropId) &&
+        isValidDrop(incoming(), dropId) &&
+        isImmutableDropContentPreserved() &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isPaused', 'pausedRemainingMs', 'expiresAt', 'updatedAt']) &&
+        incoming().updatedAt == request.time &&
+        (isPauseAction(dropId) || isResumeAction(dropId)) &&
+        getAfter(/databases/$(database)/documents/drops/$(dropId)/control/owner).data.updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/drops/$(dropId)/control/owner).data.nonce ==
+          get(/databases/$(database)/documents/drops/$(dropId)/control/owner).data.nonce + 1;
+
+      allow delete: if isValidDropCode(dropId) &&
+        resource != null &&
+        existing().expiresAt <= request.time;
+
+      match /chunks/{chunkId} {
+        allow get: if isValidDropCode(dropId) &&
+          isValidChunkId(chunkId) &&
+          exists(/databases/$(database)/documents/drops/$(dropId)) &&
+          get(/databases/$(database)/documents/drops/$(dropId)).data.isPaused == false &&
+          get(/databases/$(database)/documents/drops/$(dropId)).data.expiresAt > request.time;
+        allow list: if false;
+        allow create: if isValidDropCode(dropId) &&
+          isValidChunkId(chunkId) &&
+          isValidChunk(incoming(), chunkId) &&
+          exists(/databases/$(database)/documents/drops/$(dropId)) &&
+          get(/databases/$(database)/documents/drops/$(dropId)).data.storageType == 'firestore_chunks' &&
+          get(/databases/$(database)/documents/drops/$(dropId)).data.expiresAt > request.time &&
+          incoming().index < get(/databases/$(database)/documents/drops/$(dropId)).data.chunkCount;
+        allow update: if false;
+        allow delete: if isValidDropCode(dropId) &&
+          isValidChunkId(chunkId) &&
+          (
+            !exists(/databases/$(database)/documents/drops/$(dropId)) ||
+            get(/databases/$(database)/documents/drops/$(dropId)).data.expiresAt <= request.time
+          );
+      }
+
+      match /control/{controlId} {
+        allow read: if false;
+        allow create: if isValidDropCode(dropId) &&
+          controlId == 'owner' &&
+          isValidControl(incoming()) &&
+          incoming().nonce == 0 &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/drops/$(dropId));
+        allow update: if isValidDropCode(dropId) &&
+          controlId == 'owner' &&
+          isValidControl(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['nonce', 'proof', 'updatedAt']) &&
+          incoming().manageToken == existing().manageToken &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().nonce == existing().nonce + 1 &&
+          incoming().updatedAt == request.time &&
+          getAfter(/databases/$(database)/documents/drops/$(dropId)).data.updatedAt == request.time;
+        allow delete: if isValidDropCode(dropId) &&
+          controlId == 'owner' &&
+          (
+            !exists(/databases/$(database)/documents/drops/$(dropId)) ||
+            get(/databases/$(database)/documents/drops/$(dropId)).data.expiresAt <= request.time
+          );
+      }
+    }
+  }
+}

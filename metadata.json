@@ -1,0 +1,6 @@
+{
+  "name": "QuickDrop",
+  "description": "Share text or files temporarily using a 6-digit secret code.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,177 @@
+{
+  "entities": {
+    "Drop": {
+      "title": "Drop",
+      "description": "A temporary shared text snippet, file, or combined drop accessible via a 6-digit secret code until expiration.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "The 6-digit secret access code.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[0-9]{6}$"
+        },
+        "kind": {
+          "type": "string",
+          "description": "Whether this drop contains text, a file, or both.",
+          "enum": ["text", "file", "both"]
+        },
+        "storageType": {
+          "type": "string",
+          "description": "Where the payload is stored.",
+          "enum": ["inline", "storage", "firestore_chunks"]
+        },
+        "textContent": {
+          "type": "string",
+          "description": "Shared plain text content when kind is text or both.",
+          "maxLength": 200000
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original file name when kind is file or both.",
+          "maxLength": 255
+        },
+        "mimeType": {
+          "type": "string",
+          "description": "MIME type of the uploaded file.",
+          "maxLength": 128
+        },
+        "fileSize": {
+          "type": "integer",
+          "description": "File size in bytes."
+        },
+        "storagePath": {
+          "type": "string",
+          "description": "Firebase Cloud Storage object path.",
+          "maxLength": 512
+        },
+        "storageUrl": {
+          "type": "string",
+          "description": "Download URL when stored in Firebase Cloud Storage.",
+          "maxLength": 2048
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of Firestore file chunks if stored via chunked storage."
+        },
+        "durationMinutes": {
+          "type": "integer",
+          "description": "Selected expiration timeframe in minutes (10, 30, 60, or 120).",
+          "enum": [10, 30, 60, 120]
+        },
+        "isPaused": {
+          "type": "boolean",
+          "description": "Whether the sender temporarily paused receiver access."
+        },
+        "pausedRemainingMs": {
+          "type": "integer",
+          "description": "Remaining milliseconds preserved when paused."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the drop was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest state update."
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp after which the drop is no longer accessible."
+        }
+      },
+      "required": [
+        "code",
+        "kind",
+        "storageType",
+        "textContent",
+        "fileName",
+        "mimeType",
+        "fileSize",
+        "storagePath",
+        "storageUrl",
+        "chunkCount",
+        "durationMinutes",
+        "isPaused",
+        "pausedRemainingMs",
+        "createdAt",
+        "updatedAt",
+        "expiresAt"
+      ]
+    },
+    "DropChunk": {
+      "title": "DropChunk",
+      "description": "A base64-encoded chunk of a file drop.",
+      "type": "object",
+      "properties": {
+        "index": {
+          "type": "integer",
+          "description": "Zero-based chunk index."
+        },
+        "data": {
+          "type": "string",
+          "description": "Base64-encoded chunk data.",
+          "maxLength": 700000
+        }
+      },
+      "required": ["index", "data"]
+    },
+    "DropControl": {
+      "title": "DropControl",
+      "description": "Write-only owner control proof for pausing and resuming a drop.",
+      "type": "object",
+      "properties": {
+        "manageToken": {
+          "type": "string",
+          "description": "Private random token held by the creator browser.",
+          "minLength": 32,
+          "maxLength": 64
+        },
+        "proof": {
+          "type": "string",
+          "description": "Token and nonce verification string.",
+          "maxLength": 80
+        },
+        "nonce": {
+          "type": "integer",
+          "description": "Monotonically increasing update counter."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["manageToken", "proof", "nonce", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/drops/{dropId}": {
+      "schema": {
+        "$ref": "#/entities/Drop"
+      },
+      "description": "Temporary shared drops keyed by their 6-digit secret code."
+    },
+    "/drops/{dropId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/DropChunk"
+      },
+      "description": "Ordered file chunks belonging to a parent drop."
+    },
+    "/drops/{dropId}/control/{controlId}": {
+      "schema": {
+        "$ref": "#/entities/DropControl"
+      },
+      "description": "Private owner control document governing pause and resume permissions."
+    }
+  }
+}
