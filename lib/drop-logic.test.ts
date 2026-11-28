@@ -30,6 +30,11 @@ import {
   validateFileInput,
   validateTextInput,
 } from './drop-logic';
+import {
+  SITE_URL,
+  buildReceiverShareUrl,
+  getCanonicalBaseUrl,
+} from './site';
 
 test('generateSecretCode and generateManageToken produce valid identifiers', () => {
   const code = generateSecretCode();
@@ -159,4 +164,17 @@ test('tracked drop pause filtering and 2-day history auto-pruning', () => {
   assert.equal(hist[0].isPaused, true);
   assert.equal(pruneExpiredHistory(hist, createdAt + HISTORY_RETENTION_MS - 1).length, 1);
   assert.equal(pruneExpiredHistory(hist, createdAt + HISTORY_RETENTION_MS).length, 0);
+});
+
+test('site URL configuration targets deployed Vercel domain', () => {
+  assert.equal(SITE_URL, 'https://quickdrop-hazel.vercel.app');
+  assert.equal(getCanonicalBaseUrl(), 'https://quickdrop-hazel.vercel.app');
+  assert.equal(
+    buildReceiverShareUrl('123456'),
+    'https://quickdrop-hazel.vercel.app/receiver?code=123456',
+  );
+  assert.equal(
+    buildReceiverShareUrl('654321', 'https://quickdrop-hazel.vercel.app/'),
+    'https://quickdrop-hazel.vercel.app/receiver?code=654321',
+  );
 });

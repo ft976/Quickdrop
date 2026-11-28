@@ -1,6 +1,13 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
 import { AppShell } from '@/components/AppShell';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_TITLE,
+  SITE_URL,
+  getCanonicalBaseUrl,
+} from '@/lib/site';
 import './globals.css';
 
 const plusJakartaSans = Plus_Jakarta_Sans({
@@ -17,18 +24,49 @@ const jetBrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+const canonicalBaseUrl = getCanonicalBaseUrl();
+
 export const metadata: Metadata = {
-  title: 'QuickDrop — Temporary Text & File Sharing',
-  description: 'Share text or files temporarily using a 6-digit secret code.',
+  metadataBase: new URL(canonicalBaseUrl),
+  applicationName: SITE_NAME,
+  title: {
+    default: SITE_TITLE,
+    template: '%s · QuickDrop',
+  },
+  description: SITE_DESCRIPTION,
+  alternates: {
+    canonical: '/',
+  },
   openGraph: {
-    title: 'QuickDrop — Temporary Text & File Sharing',
-    description: 'Share text or files temporarily using a 6-digit secret code.',
+    url: SITE_URL,
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
     type: 'website',
+    siteName: SITE_NAME,
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'QuickDrop — Temporary Text & File Sharing',
-    description: 'Share text or files temporarily using a 6-digit secret code.',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: '#111827',
+};
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebApplication',
+  name: SITE_NAME,
+  url: SITE_URL,
+  applicationCategory: 'UtilitiesApplication',
+  operatingSystem: 'All',
+  description: SITE_DESCRIPTION,
+  offers: {
+    '@type': 'Offer',
+    price: '0',
+    priceCurrency: 'USD',
   },
 };
 
@@ -44,8 +82,11 @@ export default function RootLayout({
     >
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#FAFAFA] text-[#111827] font-sans antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]"
+        className="min-h-screen bg-[#F4F5F7] text-[#111827] font-sans antialiased selection:bg-[#0F766E]/15 selection:text-[#0F766E]"
       >
+        <script type="application/ld+json">
+          {JSON.stringify(structuredData)}
+        </script>
         <AppShell>{children}</AppShell>
       </body>
     </html>

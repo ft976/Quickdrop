@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { Check, Copy, Pause, Play } from 'lucide-react';
+import { ArrowRight, Check, Clock, Copy, Pause, Play } from 'lucide-react';
 import {
   DURATION_LABELS,
   DropHistoryItem,
@@ -148,23 +148,27 @@ export function HistoryPane() {
       </p>
 
       {error && (
-        <p role="alert" className="mt-4 text-sm text-[#B91C1C]">
+        <p role="alert" className="mt-4 text-sm font-medium text-[#B91C1C]">
           {error}
         </p>
       )}
 
       {items.length === 0 ? (
-        <div className="mt-8 border-t border-neutral-200 pt-8">
-          <p className="text-sm text-[#6B7280]">No messages or files dropped yet.</p>
+        <div className="mt-8 flex flex-col items-start border-t border-neutral-200/80 pt-8">
+          <div className="flex items-center gap-2.5 text-sm text-[#6B7280]">
+            <Clock className="h-4 w-4 text-neutral-400" aria-hidden="true" />
+            <span>No messages or files dropped yet.</span>
+          </div>
           <Link
             href="/"
-            className="mt-4 inline-flex min-h-10 items-center text-sm font-medium text-[#111827] underline decoration-neutral-300 underline-offset-4 hover:decoration-[#111827]"
+            className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#111827] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1F2937] whitespace-nowrap shrink-0"
           >
-            Send something
+            <span>Send something</span>
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </div>
       ) : (
-        <ul className="mt-6 divide-y divide-neutral-200 border-t border-neutral-200">
+        <ul className="mt-6 divide-y divide-neutral-200/80 border-t border-neutral-200/80">
           {items.map((item) => {
             const remaining = formatRemainingTime(item.expiresAtMs, nowMs);
             const isExpired = item.dataDeleted || (!item.isPaused && remaining.expired);
@@ -183,7 +187,7 @@ export function HistoryPane() {
               <li
                 key={item.code}
                 data-testid={`history-item-${item.code}`}
-                className="flex flex-wrap items-center justify-between gap-4 py-4"
+                className="-mx-3 flex flex-wrap items-center justify-between gap-4 rounded-xl px-3 py-4 transition-colors hover:bg-[#F8FAFC]"
               >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-baseline gap-3">
@@ -221,7 +225,7 @@ export function HistoryPane() {
                 </div>
 
                 {!isExpired && (
-                  <div className="flex items-center gap-5 shrink-0">
+                  <div className="flex items-center gap-4 shrink-0">
                     {canTogglePause && (
                       <button
                         type="button"
@@ -232,7 +236,7 @@ export function HistoryPane() {
                             ? `Resume session ${item.code}`
                             : `Pause session ${item.code}`
                         }
-                        className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] disabled:opacity-50 whitespace-nowrap shrink-0"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#6B7280] hover:bg-neutral-100 hover:text-[#111827] disabled:opacity-50 whitespace-nowrap shrink-0"
                       >
                         {item.isPaused ? (
                           <>
@@ -254,7 +258,7 @@ export function HistoryPane() {
                       type="button"
                       onClick={() => handleCopy(item.code)}
                       aria-label={`Copy code ${item.code}`}
-                      className="inline-flex min-h-10 items-center gap-1.5 text-sm font-medium text-[#6B7280] hover:text-[#111827] whitespace-nowrap shrink-0"
+                      className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#6B7280] hover:bg-neutral-100 hover:text-[#111827] whitespace-nowrap shrink-0"
                     >
                       {isCopied ? (
                         <>
@@ -268,6 +272,17 @@ export function HistoryPane() {
                         </>
                       )}
                     </button>
+
+                    {!item.isPaused && (
+                      <Link
+                        href={`/receiver?code=${item.code}`}
+                        aria-label={`Open ${item.code} in Receiver`}
+                        className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2.5 py-1.5 text-sm font-medium text-[#111827] hover:bg-neutral-100 whitespace-nowrap shrink-0"
+                      >
+                        <span>Open</span>
+                        <ArrowRight className="h-3.5 w-3.5 text-[#6B7280]" aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
                 )}
               </li>
